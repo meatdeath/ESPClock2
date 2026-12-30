@@ -63,6 +63,7 @@ void display_Invalid(void);
 void display_StartingString(void);
 void display_ClockString(void);
 void display_VersionString(void);
+void display_UpdateString(void);
 
 //-----------------------------------------------------------------------------
 

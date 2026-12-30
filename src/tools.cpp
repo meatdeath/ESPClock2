@@ -27,6 +27,7 @@ void ResetSettings()
     prefs.putUInt("timeFormat", TIME_FORMAT_24H);
     prefs.putBool("leading_zero", true);
     prefs.putBool("show_ntp_time", true);
+    prefs.putBool("auto_fw_update", false);
     prefs.putString("temp_units", "C");
     prefs.putString("pressure_units", "mm");
     prefs.putString("timezone", "America/Toronto");

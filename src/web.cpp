@@ -7,7 +7,7 @@ enum {
     DICT_NUM
 };
 
-#define DICT_SIZE 52
+#define DICT_SIZE 56
 
 const String translation[DICT_SIZE][DICT_NUM] = {
     // DICT_IDX, DICT_EN, DICT_RU
@@ -63,6 +63,10 @@ const String translation[DICT_SIZE][DICT_NUM] = {
    { "installing firmware update", "Installing firmware and web files...", "Установка прошивки и файлов интерфейса..." },
    { "firmware update failed", "Firmware update failed", "Не удалось обновить прошивку" },
    { "firmware updated restarting", "Firmware updated. Restarting...", "Прошивка обновлена. Перезагрузка..." },
+   { "firmware update setup", "Firmware updates", "Обновление прошивки" },
+   { "automatic firmware updates", "Automatically install updates", "Автоматически устанавливать обновления" },
+   { "automatic firmware update help", "Installs both images and restarts the clock.", "Устанавливает оба файла и перезапускает часы." },
+   { "firmware setting failed", "Could not save firmware update setting", "Не удалось сохранить настройку обновления" },
 };
 
 String findStringToTranslate(String src) {
@@ -181,6 +185,8 @@ void initConnectedServerEndpoints(void)
     server.on("/data_long.json", handleLongBuffer);  
     server.on("/firmware/version", HTTP_GET, handleFirmwareVersion);
     server.on("/firmware/update", HTTP_POST, handleFirmwareUpdate);
+    server.on("/firmware/settings", HTTP_GET, handleFirmwareUpdateSettings);
+    server.on("/firmware/settings", HTTP_POST, handleFirmwareUpdateSettings);
 }
 // ----------------------------------------------------------------------------
 

@@ -1,6 +1,36 @@
 #include "main.h"
 #include "firmware_update.h"
 
+void handleFirmwareUpdateSettings(void)
+{
+    if (server.method() == HTTP_POST)
+    {
+        if (!server.hasArg("enabled"))
+        {
+            server.send(400, "application/json", "{\"error\":\"missing_enabled\"}");
+            return;
+        }
+
+        String value = server.arg("enabled");
+        if (value != "true" && value != "false")
+        {
+            server.send(400, "application/json", "{\"error\":\"invalid_enabled\"}");
+            return;
+        }
+
+        bool enabled = value == "true";
+        if (prefs.putBool("auto_fw_update", enabled) != sizeof(bool))
+        {
+            server.send(500, "application/json", "{\"error\":\"setting_save_failed\"}");
+            return;
+        }
+    }
+
+    bool enabled = prefs.getBool("auto_fw_update", false);
+    server.send(200, "application/json",
+                String("{\"auto_update\":") + (enabled ? "true}" : "false}"));
+}
+
 #ifdef ESP32
 #include <HTTPUpdate.h>
 #include <NetworkClientSecure.h>
@@ -159,6 +189,43 @@ bool findLatestFirmwareVersion(String& latestVersion)
     return foundVersion;
 }
 
+enum class FirmwareInstallResult {
+    success,
+    filesystemFailed,
+    firmwareFailed
+};
+
+FirmwareInstallResult installFirmwareVersion(const String& version, String& error)
+{
+    display_UpdateString();
+
+    NetworkClientSecure client;
+    client.useBuiltinCACertBundle();
+
+    HTTPUpdate updater;
+    updater.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+    updater.rebootOnUpdate(false);
+    String versionUrl = String(FIRMWARE_BASE_URL) + version + "/";
+    String filesystemUrl = versionUrl + "littlefs.bin";
+
+    // The partition table labels the LittleFS data partition as "spiffs".
+    if (updater.updateSpiffs(client, filesystemUrl, currentFirmwareVersion()) !=
+        HTTP_UPDATE_OK)
+    {
+        error = updater.getLastErrorString();
+        return FirmwareInstallResult::filesystemFailed;
+    }
+
+    String firmwareUrl = versionUrl + "firmware.bin";
+    if (updater.update(client, firmwareUrl, currentFirmwareVersion()) != HTTP_UPDATE_OK)
+    {
+        error = updater.getLastErrorString();
+        return FirmwareInstallResult::firmwareFailed;
+    }
+
+    return FirmwareInstallResult::success;
+}
+
 }
 
 void handleFirmwareVersion(void)
@@ -209,42 +276,67 @@ void handleFirmwareUpdate(void)
         return;
     }
 
-    NetworkClientSecure client;
-    client.useBuiltinCACertBundle();
-
-    HTTPUpdate updater;
-    updater.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-    updater.rebootOnUpdate(false);
-    String versionUrl = String(FIRMWARE_BASE_URL) + latestVersion + "/";
-    String filesystemUrl = versionUrl + "littlefs.bin";
-    // The partition table labels the LittleFS data partition as "spiffs".
-    t_httpUpdate_return filesystemResult =
-        updater.updateSpiffs(client, filesystemUrl, currentFirmwareVersion());
-
-    if (filesystemResult != HTTP_UPDATE_OK)
+    String installError;
+    FirmwareInstallResult result = installFirmwareVersion(latestVersion, installError);
+    if (result != FirmwareInstallResult::success)
     {
-        Serial.printf("LittleFS update for %s failed: %s\n",
-                      latestVersion.c_str(),
-                      updater.getLastErrorString().c_str());
-        server.send(500, "application/json", "{\"error\":\"filesystem_update_failed\"}");
-        return;
-    }
-
-    String firmwareUrl = versionUrl + "firmware.bin";
-    t_httpUpdate_return firmwareResult =
-        updater.update(client, firmwareUrl, currentFirmwareVersion());
-
-    if (firmwareResult != HTTP_UPDATE_OK)
-    {
-        Serial.printf("Firmware update to %s failed after LittleFS was updated: %s\n",
-                      latestVersion.c_str(),
-                      updater.getLastErrorString().c_str());
-        server.send(500, "application/json", "{\"error\":\"firmware_update_failed\"}");
+        if (result == FirmwareInstallResult::filesystemFailed)
+        {
+            Serial.printf("LittleFS update for %s failed: %s\n",
+                          latestVersion.c_str(), installError.c_str());
+            server.send(500, "application/json",
+                        "{\"error\":\"filesystem_update_failed\"}");
+        }
+        else
+        {
+            Serial.printf("Firmware update to %s failed after LittleFS was updated: %s\n",
+                          latestVersion.c_str(), installError.c_str());
+            server.send(500, "application/json",
+                        "{\"error\":\"firmware_update_failed\"}");
+        }
         return;
     }
 
     String response = "{\"updated\":true,\"version\":\"" + latestVersion + "\"}";
     server.send(200, "application/json", response);
+    restart = true;
+}
+
+void checkFirmwareUpdateAutomatically(void)
+{
+    if (!prefs.getBool("auto_fw_update", false) || WiFi.status() != WL_CONNECTED)
+    {
+        return;
+    }
+
+    String latestVersion;
+    if (!findLatestFirmwareVersion(latestVersion))
+    {
+        return;
+    }
+
+    FirmwareVersion latest;
+    FirmwareVersion current;
+    if (!parseVersion(latestVersion, latest) ||
+        !parseVersion(currentFirmwareVersion(), current) ||
+        !isNewerVersion(latest, current))
+    {
+        return;
+    }
+
+    Serial.printf("Automatic firmware update to %s is available\n",
+                  latestVersion.c_str());
+    String installError;
+    FirmwareInstallResult result = installFirmwareVersion(latestVersion, installError);
+    if (result != FirmwareInstallResult::success)
+    {
+        Serial.printf("Automatic update to %s failed: %s\n",
+                      latestVersion.c_str(), installError.c_str());
+        return;
+    }
+
+    Serial.printf("Automatic update to %s completed; restarting\n",
+                  latestVersion.c_str());
     restart = true;
 }
 
@@ -258,6 +350,10 @@ void handleFirmwareVersion(void)
 void handleFirmwareUpdate(void)
 {
     server.send(501, "application/json", "{\"error\":\"esp32_only\"}");
+}
+
+void checkFirmwareUpdateAutomatically(void)
+{
 }
 
 #endif

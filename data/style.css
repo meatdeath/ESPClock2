@@ -32,6 +32,11 @@ html {
   #firmware-update-status {
     font-size: 0.85rem;
   }
+
+  .firmware-update-help,
+  #firmware-setting-status {
+    font-size: 0.9rem;
+  }
   
   p { 
     font-size: 1.4rem;

@@ -3,5 +3,7 @@
 
 void handleFirmwareVersion(void);
 void handleFirmwareUpdate(void);
+void handleFirmwareUpdateSettings(void);
+void checkFirmwareUpdateAutomatically(void);
 
 #endif // __FIRMWARE_UPDATE_H__

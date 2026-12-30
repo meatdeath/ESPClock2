@@ -1,5 +1,6 @@
 #include "main.h"
 #include <TaskScheduler.h>
+#include "firmware_update.h"
 
 //-----------------------------------------------------------------------------
 
@@ -39,6 +40,15 @@ uint16_t lower_light = 3000;
 
 void ds1307SqwFailCallback();
 Task ds1307FailCkeck(2000, 1, ds1307SqwFailCallback, &runner, false);
+
+#ifdef ESP32
+void firmwareUpdateCheckCallback()
+{
+    checkFirmwareUpdateAutomatically();
+}
+
+Task firmwareUpdateCheck(60000, TASK_FOREVER, firmwareUpdateCheckCallback, &runner, false);
+#endif
 
 #define TELEMETRY_SHOW_MS       2000
 #define TELEMETRY_SHOW_TIMEOUT  ((telemetry_counter==TELEMETRY_SHOW_MS)?true:false)
@@ -226,6 +236,10 @@ for (byte address = 0x08; address < 0x78; address++) {
     
     initTelemetryLog();
     
+#ifdef ESP32
+    firmwareUpdateCheck.enable();
+#endif
+
     Serial.println("Setup done.");
 }
 

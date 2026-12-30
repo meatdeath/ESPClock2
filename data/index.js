@@ -1,5 +1,6 @@
 let rangeSelect;
 let combinedChart;
+let firmwareUpdateInProgress = false;
 
 function onPageLoad()
 {
@@ -7,7 +8,10 @@ function onPageLoad()
     onMainTabSelected();
     getTimezone();
     telemetryFormat("",null);
-    checkFirmwareUpdate();
+    loadAutoFirmwareUpdate().finally(function() {
+        checkFirmwareUpdate();
+        setInterval(checkFirmwareUpdate, 60000);
+    });
     getTelemetry();
     matrixRequest(null, null);
     setInterval(function() { getTelemetry(); }, 1000); 
@@ -21,6 +25,8 @@ function onPageLoad()
 
 function checkFirmwareUpdate()
 {
+    if (firmwareUpdateInProgress) return;
+
     var status = document.getElementById("firmware-update-status");
     var notice = document.getElementById("firmware-update-notice");
     var button = document.getElementById("firmware-update-button");
@@ -50,8 +56,54 @@ function checkFirmwareUpdate()
         });
 }
 
+function loadAutoFirmwareUpdate()
+{
+    return fetch("firmware/settings")
+        .then(function(response) {
+            if (!response.ok) throw new Error("Firmware update settings request failed");
+            return response.json();
+        })
+        .then(function(data) {
+            document.getElementById("auto-firmware-update").checked = data.auto_update;
+        })
+        .catch(function(error) {
+            console.error(error);
+            document.getElementById("firmware-setting-status").textContent =
+                document.getElementById("firmware-setting-failed-text").textContent;
+        });
+}
+
+function setAutoFirmwareUpdate()
+{
+    var checkbox = document.getElementById("auto-firmware-update");
+    var requestedValue = checkbox.checked;
+    var status = document.getElementById("firmware-setting-status");
+    checkbox.disabled = true;
+    status.textContent = "";
+
+    fetch("firmware/settings?enabled=" + requestedValue, { method: "POST" })
+        .then(function(response) {
+            if (!response.ok) throw new Error("Firmware update setting could not be saved");
+            return response.json();
+        })
+        .then(function(data) {
+            checkbox.checked = data.auto_update;
+        })
+        .catch(function(error) {
+            console.error(error);
+            checkbox.checked = !requestedValue;
+            status.textContent = document.getElementById("firmware-setting-failed-text").textContent;
+        })
+        .finally(function() {
+            checkbox.disabled = false;
+        });
+}
+
 function installFirmwareUpdate()
 {
+    if (firmwareUpdateInProgress) return;
+    firmwareUpdateInProgress = true;
+
     var button = document.getElementById("firmware-update-button");
     var status = document.getElementById("firmware-update-status");
     button.disabled = true;
@@ -69,6 +121,7 @@ function installFirmwareUpdate()
             console.error(error);
             status.textContent = document.getElementById("firmware-update-failed-text").textContent;
             button.disabled = false;
+            firmwareUpdateInProgress = false;
         });
 }
 

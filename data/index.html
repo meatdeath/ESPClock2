@@ -204,6 +204,26 @@
       <div class="content">
         <div class="card-grid">
           <div class="card">
+            <p class="card-title">{firmware update setup}</p>
+            <table>
+              <tr>
+                <td class="first-column"><label for="auto-firmware-update">{automatic firmware updates}</label></td>
+                <td class="param-icon"><i class="fas fa-sync-alt"></i></td>
+                <td class="parameter-column">
+                  <input type="checkbox" id="auto-firmware-update" onchange="setAutoFirmwareUpdate()">
+                </td>
+              </tr>
+            </table>
+            <p class="firmware-update-help">{automatic firmware update help}</p>
+            <div id="firmware-setting-status" role="status" aria-live="polite"></div>
+            <span id="firmware-setting-failed-text" hidden>{firmware setting failed}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="card-grid">
+          <div class="card">
             <p class="card-title">{display_setup}</p>
             <table>
               <tr>

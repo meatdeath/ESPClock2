@@ -561,3 +561,54 @@ void display_VersionString(void)
 }
 
 // ----------------------------------------------------------------------------
+
+void display_UpdateString(void)
+{
+    static const uint8_t letters[][3] = {
+        {0b00111110, 0b00000010, 0b00111110}, // U
+        {0b00111110, 0b00101000, 0b00111000}, // P
+        {0b00111110, 0b00100010, 0b00111100}, // D
+        {0b00011110, 0b00111110, 0b00011110}, // A
+        {0b00000100, 0b00111110, 0b00000100}, // T
+        {0b00111110, 0b00101010, 0b00100010}, // E
+    };
+    const char message[] = "UPDATE...";
+    const uint8_t messageWidth = 29;
+    uint8_t offset = (DISPLAY_BUF_SIZE - messageWidth) / 2;
+
+    display_Clear();
+    for (uint8_t character = 0; message[character] != '\0'; character++)
+    {
+        if (message[character] == '.')
+        {
+            display_Row(offset++, 0b00000010);
+        }
+        else
+        {
+            uint8_t letterIndex = 0;
+            switch (message[character])
+            {
+                case 'U': letterIndex = 0; break;
+                case 'P': letterIndex = 1; break;
+                case 'D': letterIndex = 2; break;
+                case 'A': letterIndex = 3; break;
+                case 'T': letterIndex = 4; break;
+                case 'E': letterIndex = 5; break;
+            }
+
+            for (uint8_t column = 0; column < 3; column++)
+            {
+                display_Row(offset++, letters[letterIndex][column]);
+            }
+        }
+
+        if (message[character + 1] != '\0')
+        {
+            display_Row(offset++, 0);
+        }
+    }
+
+    display_Commit();
+}
+
+// ----------------------------------------------------------------------------

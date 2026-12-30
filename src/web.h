@@ -21,6 +21,7 @@ void initConnectedServerEndpoints(void);
 void initDisconnectedServerEndpoints(void);
 void handleFirmwareVersion(void);
 void handleFirmwareUpdate(void);
+void handleFirmwareUpdateSettings(void);
 
 #ifdef ESP32
 void browseService(const char * service, const char * proto);
