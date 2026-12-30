@@ -106,8 +106,6 @@ void handleJs(void);
 void handleCss(void);
 void handleRoot(void);
 void handleReset(void);
-void handleLedOn(void);
-void handleLedOff(void);
 void handleMatrix(void);
 void handleRestart(void);
 void handleDefault(void);
@@ -162,8 +160,6 @@ void initConnectedServerEndpoints(void)
     server.on("/reset", handleReset);
     server.on("/restart", handleRestart);
     server.on("/default", handleDefault);
-    server.on("/on", handleLedOn);
-    server.on("/off", handleLedOff);
     server.on("/style.css", handleCss);
     server.on("/index.js", handleJs);
     server.on("/readtelemetry", handleTelemetry);
@@ -370,25 +366,9 @@ void handleRoot(void)
 
 // ----------------------------------------------------------------------------
 
-void handleLedOn(void)
-{
-    Serial.println("Turn Led ON");
-    digitalWrite(BLUE_LED_PIN, LOW);
-    handleRoot();
-}
-
 void handleDefault(void)
 {
     ResetSettings();
-    handleRoot();
-}
-
-// ----------------------------------------------------------------------------
-
-void handleLedOff(void)
-{
-    Serial.println("Turn Led OFF");
-    digitalWrite(BLUE_LED_PIN, HIGH);
     handleRoot();
 }
 
@@ -953,7 +933,7 @@ void browseService(const char * service, const char * proto)
             Serial.print(": ");
             Serial.print(MDNS.hostname(i));
             Serial.print(" (");
-            Serial.print(MDNS.IP(i));
+            Serial.print(MDNS.address(i));
             Serial.print(":");
             Serial.print(MDNS.port(i));
             Serial.println(")");

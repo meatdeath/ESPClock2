@@ -75,6 +75,39 @@ void ds1307SqwFailCallback()
 
 // ----------------------------------------------------------------------------
 
+void configureDs3231Sqw()
+{
+    Wire.beginTransmission(DS1307_I2C_ADDR);
+    Wire.write(0x0E);
+    Wire.write(0x00);
+    uint8_t error = Wire.endTransmission();
+    if (error != 0)
+    {
+        Serial.printf("DS3231 SQW control write failed (I2C error %u)\n", error);
+        return;
+    }
+
+    Wire.beginTransmission(DS1307_I2C_ADDR);
+    Wire.write(0x0E);
+    error = Wire.endTransmission(false);
+    if (error != 0)
+    {
+        Serial.printf("DS3231 SQW control read failed (I2C error %u)\n", error);
+        return;
+    }
+    if (Wire.requestFrom((uint8_t)DS1307_I2C_ADDR, (uint8_t)1) != 1)
+    {
+        Serial.println("DS3231 SQW control read failed (no data)");
+        return;
+    }
+
+    uint8_t control = Wire.read();
+    Serial.printf("DS3231 control register: 0x%02X%s\n", control,
+                  (control & 0x1C) == 0 ? " (SQW 1 Hz)" : " (SQW configuration mismatch)");
+}
+
+// ----------------------------------------------------------------------------
+
 void setup()
 {
     // Serial port for debugging purposes
@@ -86,11 +119,10 @@ void setup()
     // Init file system (format it on mounting failure)
     if (LittleFS.begin(true)) Serial.println("LittleFS mounted successfully");
     else Serial.println("An error has occurred while mounting LittleFS");
+    // Init preferencies
+    prefs.begin("setup");
 
-    // Set GPIO 2 as an OUTPUT
-    pinMode(BLUE_LED_PIN, OUTPUT);
-    digitalWrite(BLUE_LED_PIN, HIGH);
-
+    ReadSettings();
     Serial.print("Display init... ");
     display_Init();
     display_ClockString();
@@ -100,11 +132,7 @@ void setup()
     Wire.setPins(I2C_SDA_PIN, I2C_SCL_PIN);
 	ds1307.begin();
 
-    // Enable SQW output
-    Wire.beginTransmission(0x68);  // DS3231 I2C address
-    Wire.write(0x0E);              // Control register
-    Wire.write(0b00000000);        // INTCN=0 (bit 2), RS2:RS1 = 00 => 1Hz
-    Wire.endTransmission();
+    configureDs3231Sqw();
 
     pinMode(DS1307_SQW_PIN, INPUT);
 	attachInterrupt(DS1307_SQW_PIN, ds1307SqwIsr, CHANGE);
@@ -125,17 +153,24 @@ void setup()
     Serial.printf("Time from DS1307: %02d:%02d:%02d\n", ds1307.hour, ds1307.minute, ds1307.second);
 
     TelemetryInit();
-
+Serial.println("I2C scan:");
+for (byte address = 0x08; address < 0x78; address++) {
+    Wire.beginTransmission(address);
+    if (Wire.endTransmission() == 0) {
+        Serial.printf("Found: 0x%02X\n", address);
+    }
+}
     buttonInit();
 
-    ms_timer = timerBegin(0, 80, true);
-    timerAttachInterrupt(ms_timer, &onMsTimerIsr, true);
-    timerAlarmWrite(ms_timer, 1000, true);
+    ms_timer = timerBegin(1000000);
+    timerAttachInterrupt(ms_timer, &onMsTimerIsr);
+    timerAlarm(ms_timer, 1000, true, 0);
+    timerStop(ms_timer);
 
-    // Init preferencies
-    prefs.begin("setup");
+    // // Init preferencies
+    // prefs.begin("setup");
 
-    ReadSettings();
+    // ReadSettings();
 
     delay(1000);
     display_VersionString();
@@ -326,6 +361,13 @@ void CorrectDisplayBrightness()
     // 3.3-3.2V -> 4095(4000)
     uint16_t lightValue = constrain(analogRead(LIGHT_SENS_PIN), higher_light, lower_light);
 
+    static bool colon = false;
+    if (colon != colon_visible) 
+    {
+        colon = colon_visible;
+        Serial.print("Light value: ");
+        Serial.println(lightValue);
+    }
     
     uint8_t measured_intensity = map(
         lightValue, 
@@ -402,6 +444,7 @@ void timezoneDetect() {
        
     } else {
         Serial.printf("Ошибка HTTP-запроса: %d\n", httpCode);
+        timezoneDetected = false;
     }
 }
 
@@ -434,7 +477,6 @@ void stateTime()
 {    
     if (accessPoint)
     {
-        Serial.println("Run as a wifi server");
         if (redraw_screen)
         {
             redraw_screen = false;
@@ -454,8 +496,13 @@ void stateTime()
             epoch_time = timeClient.getEpochTime();
             
             // Extract day/time info from epoch time
-            struct tm *timeinfo;
-            timeinfo = localtime((time_t*)&epoch_time);
+            time_t local_epoch_time = static_cast<time_t>(epoch_time);
+            struct tm local_timeinfo;
+            struct tm *timeinfo = localtime_r(&local_epoch_time, &local_timeinfo);
+            if (timeinfo == nullptr) {
+                Serial.println("Не удалось преобразовать время NTP.");
+                return;
+            }
 
             // Create string to return via web
             char time_str[20] ="";
@@ -564,10 +611,7 @@ void stateTime()
             else if (ds1307_sqw_failure) {
                 Serial.println("SQW fail");
                 display_Invalid();
-                Wire.beginTransmission(0x68);  // DS3231 I2C address
-                Wire.write(0x0E);              // Control register
-                Wire.write(0b00000000);        // INTCN=0 (bit 2), RS2:RS1 = 00 => 1Hz
-                Wire.endTransmission();
+                configureDs3231Sqw();
                 ds1307FailCkeck.enable();
             }
         }

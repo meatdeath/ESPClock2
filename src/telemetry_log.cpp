@@ -53,8 +53,13 @@ void writeRecordToBuffer(const char* filename, SensorRecord record, uint16_t ind
 //-----------------------------------------------------------------------------
 
 void logTelemetry(uint32_t epochTime, float temp, float pressure, float humidity) {
-    struct tm *timeInfo;
-    timeInfo = localtime((time_t*)&epochTime);
+    time_t localEpochTime = static_cast<time_t>(epochTime);
+    struct tm localTimeInfo;
+    struct tm *timeInfo = localtime_r(&localEpochTime, &localTimeInfo);
+    if (timeInfo == nullptr) {
+        Serial.println("Не удалось преобразовать время телеметрии.");
+        return;
+    }
 
    //  if (timeInfo->tm_min == 0 && timeInfo->tm_sec == 0) 
     {

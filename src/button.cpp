@@ -32,7 +32,8 @@ void onButtonMsTimerIsr(void)
 
 void IRAM_ATTR buttonIsr() 
 {
-    timerAlarmEnable(ms_timer);
+    timerRestart(ms_timer);
+    timerStart(ms_timer);
     current_button_state = true;
     button_debounce_counter = 0;
 }
