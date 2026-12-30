@@ -7,7 +7,7 @@ enum {
     DICT_NUM
 };
 
-#define DICT_SIZE 45
+#define DICT_SIZE 52
 
 const String translation[DICT_SIZE][DICT_NUM] = {
     // DICT_IDX, DICT_EN, DICT_RU
@@ -56,6 +56,13 @@ const String translation[DICT_SIZE][DICT_NUM] = {
    { "show password", "Show password", "Показать пароль" },
    { "main", "Main", "Главная" },
    { "setup", "Setup", "Настройка" },
+   { "install firmware update", "Install update", "Установить обновление" },
+   { "firmware is up to date", "Firmware is up to date", "Установлена последняя версия прошивки" },
+   { "checking firmware updates", "Checking for firmware updates", "Проверка обновлений прошивки" },
+   { "firmware check failed", "Could not check for firmware updates", "Не удалось проверить обновления прошивки" },
+   { "installing firmware update", "Installing firmware and web files...", "Установка прошивки и файлов интерфейса..." },
+   { "firmware update failed", "Firmware update failed", "Не удалось обновить прошивку" },
+   { "firmware updated restarting", "Firmware updated. Restarting...", "Прошивка обновлена. Перезагрузка..." },
 };
 
 String findStringToTranslate(String src) {
@@ -172,6 +179,8 @@ void initConnectedServerEndpoints(void)
     server.on("/data_short.json", handleShortBuffer);
     server.on("/data_mid.json", handleMidBuffer);
     server.on("/data_long.json", handleLongBuffer);  
+    server.on("/firmware/version", HTTP_GET, handleFirmwareVersion);
+    server.on("/firmware/update", HTTP_POST, handleFirmwareUpdate);
 }
 // ----------------------------------------------------------------------------
 
@@ -330,7 +339,8 @@ void handleRoot(void)
 
         if (fileContent.indexOf(fw_version_template) >= 0)
         { 
-            String version_string = "v." + (String)VERSION_MAJOR + "." + (String)VERSION_MINOR;
+            String version_string = "v." + (String)VERSION_MAJOR + "." +
+                                    (String)VERSION_MINOR + "." + (String)VERSION_BUILD;
             fileContent.replace(fw_version_template, version_string);
         }
         

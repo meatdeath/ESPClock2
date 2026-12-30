@@ -19,6 +19,8 @@ void handleWiFiManager(void);
 void getNetworks(void);
 void initConnectedServerEndpoints(void);
 void initDisconnectedServerEndpoints(void);
+void handleFirmwareVersion(void);
+void handleFirmwareUpdate(void);
 
 #ifdef ESP32
 void browseService(const char * service, const char * proto);

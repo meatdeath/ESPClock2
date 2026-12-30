@@ -7,6 +7,7 @@ function onPageLoad()
     onMainTabSelected();
     getTimezone();
     telemetryFormat("",null);
+    checkFirmwareUpdate();
     getTelemetry();
     matrixRequest(null, null);
     setInterval(function() { getTelemetry(); }, 1000); 
@@ -16,6 +17,59 @@ function onPageLoad()
         console.log("Show graph: " + rangeSelect.value);
         fetchAndDraw(rangeSelect.value);
     });
+}
+
+function checkFirmwareUpdate()
+{
+    var status = document.getElementById("firmware-update-status");
+    var notice = document.getElementById("firmware-update-notice");
+    var button = document.getElementById("firmware-update-button");
+
+    fetch("firmware/version")
+        .then(function(response) {
+            if (!response.ok) throw new Error("Firmware version request failed");
+            return response.json();
+        })
+        .then(function(data) {
+            if (data.available) {
+                document.getElementById("firmware-latest-version").textContent = data.latest;
+                notice.hidden = false;
+                button.hidden = false;
+                status.textContent = "";
+            } else {
+                notice.hidden = true;
+                button.hidden = true;
+                status.textContent = document.getElementById("firmware-up-to-date-text").textContent;
+            }
+        })
+        .catch(function(error) {
+            console.error(error);
+            notice.hidden = true;
+            button.hidden = true;
+            status.textContent = document.getElementById("firmware-check-failed-text").textContent;
+        });
+}
+
+function installFirmwareUpdate()
+{
+    var button = document.getElementById("firmware-update-button");
+    var status = document.getElementById("firmware-update-status");
+    button.disabled = true;
+    status.textContent = document.getElementById("firmware-installing-text").textContent;
+
+    fetch("firmware/update", { method: "POST" })
+        .then(function(response) {
+            if (!response.ok) throw new Error("Firmware update request failed");
+            return response.json();
+        })
+        .then(function() {
+            status.textContent = document.getElementById("firmware-updated-text").textContent;
+        })
+        .catch(function(error) {
+            console.error(error);
+            status.textContent = document.getElementById("firmware-update-failed-text").textContent;
+            button.disabled = false;
+        });
 }
 
 function onRestart()

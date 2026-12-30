@@ -22,7 +22,19 @@
           <td class="header-corner-cell">
             <div class="firmware-version">
               <div>%FW_VERSION%</div>
-              <div style="display: none">{update available to version} 2.1</div>
+              <div id="firmware-update-notice" class="firmware-update-notice" hidden>
+                {update available to version} <span id="firmware-latest-version"></span>
+              </div>
+              <button id="firmware-update-button" class="tool-button button-update firmware-update-button"
+                      onclick="installFirmwareUpdate()" hidden>{install firmware update}</button>
+              <div id="firmware-update-status" role="status" aria-live="polite">
+                {checking firmware updates}
+              </div>
+              <span id="firmware-up-to-date-text" hidden>{firmware is up to date}</span>
+              <span id="firmware-check-failed-text" hidden>{firmware check failed}</span>
+              <span id="firmware-installing-text" hidden>{installing firmware update}</span>
+              <span id="firmware-update-failed-text" hidden>{firmware update failed}</span>
+              <span id="firmware-updated-text" hidden>{firmware updated restarting}</span>
             </div>
           </td>
         </tr>

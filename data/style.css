@@ -12,9 +12,25 @@ html {
   .firmware-version {
     padding-right: 24px;
     color: wheat;
+    text-align: right;
   }
   .firmware-version div {
     text-align: right;
+  }
+
+  .firmware-update-notice {
+    color: #ffd166;
+    font-weight: bold;
+  }
+
+  .firmware-update-button {
+    min-width: 0;
+    padding: 8px 12px;
+    margin-top: 6px;
+  }
+
+  #firmware-update-status {
+    font-size: 0.85rem;
   }
   
   p { 

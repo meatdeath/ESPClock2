@@ -62,3 +62,16 @@ rest:
 The /api/telemetry endpoint returns numeric temperature in Celsius, pressure
 in hPa and relative humidity in percent. It returns HTTP 503 until telemetry
 has been read successfully. Restart Home Assistant after updating the config.
+
+Firmware updates:
+
+The PlatformIO ESP32 build increments build_number.txt and injects it as
+VERSION_BUILD, producing a major.minor.build firmware version.
+
+The web interface checks https://github.com/meatdeath/EspClock2Binaries for
+firmware folders named major.minor.build (for example 2.0.1). Each folder must
+contain firmware.bin and littlefs.bin for ESP32. A newer version can be
+installed from the update button in the web interface. The device downloads
+both images over HTTPS, verifies the server certificate and installs the
+LittleFS image before the firmware. Replacing LittleFS erases telemetry history
+stored on the device.

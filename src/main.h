@@ -42,6 +42,9 @@
 
 #define VERSION_MAJOR   2
 #define VERSION_MINOR   0
+#ifndef VERSION_BUILD
+#define VERSION_BUILD   0
+#endif
 
 // Set LED GPIO
 #ifdef ESP8266
