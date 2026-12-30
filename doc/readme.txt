@@ -30,3 +30,35 @@ BUTTON: GPIO25 pullup
 LIGHT SENSOR: GPIO36
 
 -----------------------------
+
+Home Assistant (REST):
+
+Reserve a fixed DHCP address for ESPClock and add this to configuration.yaml
+(replace 192.168.1.50 with the clock's address):
+
+rest:
+  - resource: http://192.168.1.50/api/telemetry
+    scan_interval: 30
+    sensor:
+      - name: "ESPClock Temperature"
+        unique_id: espclock2_temperature
+        value_template: "{{ value_json.temperature }}"
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+      - name: "ESPClock Pressure"
+        unique_id: espclock2_pressure
+        value_template: "{{ value_json.pressure }}"
+        unit_of_measurement: "hPa"
+        device_class: atmospheric_pressure
+        state_class: measurement
+      - name: "ESPClock Humidity"
+        unique_id: espclock2_humidity
+        value_template: "{{ value_json.humidity }}"
+        unit_of_measurement: "%"
+        device_class: humidity
+        state_class: measurement
+
+The /api/telemetry endpoint returns numeric temperature in Celsius, pressure
+in hPa and relative humidity in percent. It returns HTTP 503 until telemetry
+has been read successfully. Restart Home Assistant after updating the config.

@@ -111,6 +111,7 @@ void handleRestart(void);
 void handleDefault(void);
 void handleTimezone(void);
 void handleTelemetry(void);
+void handleApiTelemetry(void);
 void handleMidBuffer(void);
 void handleTimeFormat(void);
 void handleBrightness(void);
@@ -163,6 +164,7 @@ void initConnectedServerEndpoints(void)
     server.on("/style.css", handleCss);
     server.on("/index.js", handleJs);
     server.on("/readtelemetry", handleTelemetry);
+    server.on("/api/telemetry", handleApiTelemetry);
     server.on("/timezone", handleTimezone);
     server.on("/timeformat", handleTimeFormat);
     server.on("/brightness", handleBrightness);
@@ -408,6 +410,24 @@ void handleTelemetry(void)
         "\"humidity\": \"" + humidity_string + "\"" +
         "}";
     server.send(200, "text/plane", json_response);
+}
+
+// ----------------------------------------------------------------------------
+
+void handleApiTelemetry(void)
+{
+    if (!telemetry.valid)
+    {
+        server.send(503, "application/json", "{\"error\":\"telemetry_unavailable\"}");
+        return;
+    }
+
+    String json_response =
+        "{\"temperature\":" + String(telemetry.temperature, 1) +
+        ",\"pressure\":" + String(telemetry.pressure / 100.0f, 1) +
+        ",\"humidity\":" + String(telemetry.humidity, 1) +
+        "}";
+    server.send(200, "application/json", json_response);
 }
 
 // ----------------------------------------------------------------------------
