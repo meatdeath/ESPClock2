@@ -7,7 +7,7 @@ enum {
     DICT_NUM
 };
 
-#define DICT_SIZE 56
+#define DICT_SIZE 52
 
 const String translation[DICT_SIZE][DICT_NUM] = {
     // DICT_IDX, DICT_EN, DICT_RU
@@ -40,10 +40,6 @@ const String translation[DICT_SIZE][DICT_NUM] = {
    { "pressure_units", "Pressure units", "Единицы измерения давления" },
    { "pressure_mm", "mm", "мм" },
    { "pressure_hpa", "hPa", "гПа" },
-   { "select_range", "Select range", "Выберите дипазон"},
-   { "48_hours_(1h)", "48 hours (1h)", "48 часов (1ч)" },
-   { "7_days_(6h)", "7 days (6h)", "7 дней (6ч)" },
-   { "30_days_(24h)", "30 days (24h)", "30 дней (24ч)" },
    { "timezone", "Timezone", "Временная зона" },
    { "update available to version", "Update available to version", "Доступно обновление до версии" },
    { "restarting", "Restarting", "Перезапуск" },
@@ -123,13 +119,9 @@ void handleDefault(void);
 void handleTimezone(void);
 void handleTelemetry(void);
 void handleApiTelemetry(void);
-void handleMidBuffer(void);
 void handleTimeFormat(void);
 void handleBrightness(void);
-void handleLongBuffer(void);
-void handleShortBuffer(void);
 void handleWifiManagerJs(void);
-void serveBuffer(const char* filename, int count);
 
 // ****************************************************************************
 
@@ -180,56 +172,12 @@ void initConnectedServerEndpoints(void)
     server.on("/timeformat", handleTimeFormat);
     server.on("/brightness", handleBrightness);
     server.on("/matrix", handleMatrix);
-    server.on("/data_short.json", handleShortBuffer);
-    server.on("/data_mid.json", handleMidBuffer);
-    server.on("/data_long.json", handleLongBuffer);  
     server.on("/firmware/version", HTTP_GET, handleFirmwareVersion);
     server.on("/firmware/update", HTTP_POST, handleFirmwareUpdate);
     server.on("/firmware/settings", HTTP_GET, handleFirmwareUpdateSettings);
     server.on("/firmware/settings", HTTP_POST, handleFirmwareUpdateSettings);
 }
 // ----------------------------------------------------------------------------
-
-void handleShortBuffer() {
-    serveBuffer("/short.bin", 48);
-}
-
-void handleMidBuffer() {
-    serveBuffer("/mid.bin", 28);
-}
-
-void handleLongBuffer() {
-    serveBuffer("/long.bin", 30);
-}
-
-// ----------------------------------------------------------------------------
-
-void serveBuffer(const char* filename, int count) {
-    printBuffer("/short.bin", 48);
-    File file = LittleFS.open(filename, FILE_READ);
-    if (!file) {
-        server.send(500, "text/plain", "File not found");
-        return;
-    }
-  
-    String json = "[";
-    for (int i = 0; i < count; i++) {
-        SensorRecord r;
-        file.read((uint8_t*)&r, sizeof(SensorRecord));
-        if (r.time > 0) {
-            if (json.length() > 1) json += ",";
-            String json_string = String("{\"t\":") + r.time +
-                    ",\"temp\":" + ((temperature_units=="C")?r.temperature:r.temperature*1.8+32) +
-                    ",\"hum\":" + r.humidity +
-                    ",\"pres\":" + ((pressure_units == "mm")?(int)(r.pressure/133.322):(int)(r.pressure/100)) + "}";
-            json += json_string;
-            //Serial.println(json_string);
-        }
-    }
-    file.close();
-    json += "]";
-    server.send(200, "application/json", json);
-}  
 
 // ----------------------------------------------------------------------------
 

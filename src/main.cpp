@@ -127,8 +127,26 @@ void setup()
     BEEP(50);
 
     // Init file system (format it on mounting failure)
-    if (LittleFS.begin(true)) Serial.println("LittleFS mounted successfully");
-    else Serial.println("An error has occurred while mounting LittleFS");
+    if (LittleFS.begin(true))
+    {
+        Serial.println("LittleFS mounted successfully");
+        const char* legacyTelemetryFiles[] = {
+            "/short.bin",
+            "/mid.bin",
+            "/long.bin"
+        };
+        for (const char* path : legacyTelemetryFiles)
+        {
+            if (LittleFS.exists(path) && !LittleFS.remove(path))
+            {
+                Serial.printf("Failed to remove legacy telemetry file %s\n", path);
+            }
+        }
+    }
+    else
+    {
+        Serial.println("An error has occurred while mounting LittleFS");
+    }
     // Init preferencies
     prefs.begin("setup");
 
@@ -233,8 +251,6 @@ for (byte address = 0x08; address < 0x78; address++) {
     TelemetryTask.enable();
     ds1307FailCkeck.enable();
     timeClient.begin();
-    
-    initTelemetryLog();
     
 #ifdef ESP32
     firmwareUpdateCheck.enable();
@@ -532,20 +548,6 @@ void stateTime()
                 redraw_screen = false;
 
                 // Serial.printf("Show time: %s | telemetry valid: %s\n", time_str, telemetry.valid?"yes":"no");
-
-                static int last_log_hour = -1;
-                static int last_log_minute = -1;
-
-                if (telemetry.valid && 
-                    // correctedTimeinfo->tm_sec == 0 && 
-                    // last_log_minute != correctedTimeinfo->tm_min
-                    last_log_hour != timeinfo->tm_hour &&
-                    timeinfo->tm_min == 0
-                ) {
-                    last_log_hour = timeinfo->tm_hour;
-                    last_log_minute = timeinfo->tm_min;
-                    logTelemetry(epoch_time, telemetry.temperature, telemetry.pressure, telemetry.humidity);
-                }
 
                 display_Time( 
                     timeinfo->tm_hour, 

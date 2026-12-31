@@ -73,9 +73,8 @@ firmware folders named major.minor.build (for example 2.0.1). Each folder must
 contain firmware.bin and littlefs.bin for ESP32. A newer version can be
 installed from the update button in the web interface. The device downloads
 both images over HTTPS, verifies the server certificate and installs the
-LittleFS image before the firmware. Replacing LittleFS erases telemetry history
-stored on the device. While the web interface is open, it checks for updates
-once per minute to show status. Automatic installation can be enabled in the
-Setup tab; the device then checks and installs updates once per minute even
-when the web interface is closed. Automatic installation is disabled by
-default.
+LittleFS image before the firmware. While the web interface is open, it checks
+for updates once per minute to show status. Automatic installation can be
+enabled in the Setup tab; the device then checks and installs updates once per
+minute even when the web interface is closed. Automatic installation is
+disabled by default.

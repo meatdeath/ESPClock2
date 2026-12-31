@@ -37,7 +37,6 @@
 #include "buzer.h"
 #include "tools.h"
 #include "telemetry_task.h"
-#include "telemetry_log.h"
 #include "iana2posix.h"
 
 #define VERSION_MAJOR   2
