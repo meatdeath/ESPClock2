@@ -116,6 +116,27 @@ void configureDs3231Sqw()
                   (control & 0x1C) == 0 ? " (SQW 1 Hz)" : " (SQW configuration mismatch)");
 }
 
+bool isDs1307TimeValid()
+{
+    if (ds1307.second > 59 || ds1307.minute > 59 || ds1307.hour > 23 ||
+        ds1307.year > 99 || ds1307.month < 1 || ds1307.month > 12 ||
+        ds1307.dayOfMonth < 1)
+    {
+        return false;
+    }
+
+    static const uint8_t daysPerMonth[] = {
+        31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31
+    };
+    uint8_t maxDay = daysPerMonth[ds1307.month - 1];
+    if (ds1307.month == 2 && ds1307.year % 4 == 0)
+    {
+        maxDay = 29;
+    }
+
+    return ds1307.dayOfMonth <= maxDay;
+}
+
 // ----------------------------------------------------------------------------
 
 void setup()
@@ -178,16 +199,24 @@ void setup()
 	ds1307.getTime();
     Serial.println("done");
 
-    Serial.printf("Time from DS1307: %02d:%02d:%02d\n", ds1307.hour, ds1307.minute, ds1307.second);
+    if (isDs1307TimeValid())
+    {
+        Serial.printf("Time from DS1307: %02d:%02d:%02d\n",
+                      ds1307.hour, ds1307.minute, ds1307.second);
+    }
+    else
+    {
+        Serial.println("DS1307 time is invalid or the RTC is unavailable");
+    }
 
     TelemetryInit();
-Serial.println("I2C scan:");
-for (byte address = 0x08; address < 0x78; address++) {
-    Wire.beginTransmission(address);
-    if (Wire.endTransmission() == 0) {
-        Serial.printf("Found: 0x%02X\n", address);
-    }
-}
+// Serial.println("I2C scan:");
+// for (byte address = 0x08; address < 0x78; address++) {
+//     Wire.beginTransmission(address);
+//     if (Wire.endTransmission() == 0) {
+//         Serial.printf("Found: 0x%02X\n", address);
+//     }
+// }
     buttonInit();
 
     ms_timer = timerBegin(1000000);
@@ -418,6 +447,12 @@ void CorrectDisplayBrightness()
 void showDs1307Time() {
     ds1307.getTime();
 
+    if (!isDs1307TimeValid())
+    {
+        display_Invalid();
+        return;
+    }
+
     Serial.printf("Corrected DS1307 time: %02d:%02d:%02d\n", 
         ds1307.hour,
         ds1307.minute,
@@ -566,43 +601,38 @@ void stateTime()
                     //     ds1307.year, ds1307.month, ds1307.dayOfMonth,
                     //     ds1307.hour, ds1307.minute, ds1307.second);
 
-                    // Fill time info structure to convert it into epoch time
-                    struct tm ds1307Timeinfo;
-                    ds1307Timeinfo.tm_year  = ds1307.year + 2000 - 1900;  // In info year starts from 1900, in ds1307 year starts from 2000
-                    ds1307Timeinfo.tm_mon   = ds1307.month - 1;     // Месяц (0 = Январь, 3 = Апрель)
-                    ds1307Timeinfo.tm_mday  = ds1307.dayOfMonth;   // День месяца
-                    ds1307Timeinfo.tm_hour  = ds1307.hour;         // Час (24ч формат)
-                    ds1307Timeinfo.tm_min   = ds1307.minute;        // Минуты
-                    ds1307Timeinfo.tm_sec   = ds1307.second;        // Секунды
-                    ds1307Timeinfo.tm_isdst = timeinfo->tm_isdst;                  // Летнее время (0 = нет)
-                
-                    // Converting DS1307 time info into epoch time 
-                    unsigned long ds1307_epoch_time = (unsigned long)mktime(&ds1307Timeinfo);
+                    bool synchronizeRtc = !isDs1307TimeValid();
+                    if (!synchronizeRtc)
+                    {
+                        struct tm ds1307Timeinfo = {};
+                        ds1307Timeinfo.tm_year = ds1307.year + 2000 - 1900;
+                        ds1307Timeinfo.tm_mon = ds1307.month - 1;
+                        ds1307Timeinfo.tm_mday = ds1307.dayOfMonth;
+                        ds1307Timeinfo.tm_hour = ds1307.hour;
+                        ds1307Timeinfo.tm_min = ds1307.minute;
+                        ds1307Timeinfo.tm_sec = ds1307.second;
+                        ds1307Timeinfo.tm_isdst = timeinfo->tm_isdst;
 
-                    // // Print time/timestamps from DS1307 and NTP
-                    // Serial.printf("NTP date/time: %lu - %4d-%02d-%02d %02d:%02d:%02d\n",
-                    //     epoch_time,
-                    //     timeinfo->tm_year + 1900, timeinfo->tm_mon+1, timeinfo->tm_mday,
-                    //     timeinfo->tm_hour, timeinfo->tm_min, timeinfo->tm_sec);
-                    // Serial.printf("DS1307 time:   %lu - %4d-%02d-%02d %02d:%02d:%02d\n",
-                    //     ds1307_epoch_time,
-                    //     ds1307Timeinfo.tm_year + 1900, ds1307Timeinfo.tm_mon+1, ds1307Timeinfo.tm_mday,
-                    //     ds1307Timeinfo.tm_hour, ds1307Timeinfo.tm_min, ds1307Timeinfo.tm_sec);
+                        time_t ds1307_epoch_time = mktime(&ds1307Timeinfo);
+                        if (ds1307_epoch_time == static_cast<time_t>(-1))
+                        {
+                            synchronizeRtc = true;
+                        }
+                        else
+                        {
+                            time_t timeDifference =
+                                static_cast<time_t>(epoch_time) - ds1307_epoch_time;
+                            if (timeDifference < 0)
+                            {
+                                timeDifference = -timeDifference;
+                            }
+                            synchronizeRtc = timeDifference > diif_limit;
+                        }
+                    }
 
-                    // Serial.printf("Epochs: %lu %lu\n", epoch_time, ds1307_epoch_time);
-
-                    // Get time difference in seconds
-                    uint32_t second_diff = 0;
-                    if (epoch_time > ds1307_epoch_time)
-                        second_diff = epoch_time - ds1307_epoch_time;
-                    else
-                        second_diff = ds1307_epoch_time - epoch_time;
-
-                    // Check if time difference doesn;t exceed the limit
-                    if (second_diff > diif_limit)
+                    if (synchronizeRtc)
                     {                    
-                        // Print time/timestamps from DS1307 and NTP
-                        Serial.printf("Time difference: %lus\n", second_diff);
+                        Serial.println("DS1307 time is invalid or differs from NTP; synchronizing RTC");
 
                         // Send syncronization date & time to DS1307
                         ds1307.fillByYMD(timeinfo->tm_year + 1900, timeinfo->tm_mon+1, timeinfo->tm_mday);
